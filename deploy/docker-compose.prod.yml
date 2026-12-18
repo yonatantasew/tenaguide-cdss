@@ -1,0 +1,21 @@
+services:
+  cdss-api:
+    build:
+      context: ../backend
+    environment:
+      CDSS_USE_OLLAMA: "${CDSS_USE_OLLAMA:-false}"
+      CDSS_OLLAMA_BASE_URL: "${CDSS_OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+    expose:
+      - "8090"
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${NGINX_PORT:-8088}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      cdss-api:
+        condition: service_healthy
+    restart: unless-stopped

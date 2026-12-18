@@ -1,0 +1,137 @@
+import json
+from collections.abc import AsyncIterator
+
+import httpx
+
+from app.config import settings
+from app.rag import GuidelineChunk
+from app.safety import SafetyCheckResult
+
+
+def _build_prompt(query: str, chunks: list[tuple[GuidelineChunk, float]], language: str) -> str:
+    context = "\n\n".join(
+        f"[{ch.section_id} | {ch.title}]\n{ch.content[:700]}"
+        for ch, _ in chunks[:2]
+    )
+    lang_note = (
+        "Respond ONLY in clear, concise Amharic (Ge'ez script) in 2-4 sentences, keeping section IDs like [ANC-2] in brackets."
+        if language == "am"
+        else "Respond in clear, concise English in 2-4 sentences."
+    )
+    return (
+        "You are a clinical decision-support assistant for Community Health Workers / Health Extension Workers.\n"
+        "RULES:\n"
+        "1. Answer ONLY using the provided clinical guideline excerpts.\n"
+        "2. Always cite section IDs in brackets, e.g. [ANC-2] or [IMCI-2].\n"
+        "3. Never invent medication dosages or diagnoses not in the excerpts.\n"
+        f"4. {lang_note}\n\n"
+        f"GUIDELINE EXCERPTS:\n{context}\n\n"
+        f"QUESTION: {query}\n\nANSWER:"
+    )
+
+
+def _extractive_fallback(
+    safety: SafetyCheckResult,
+    chunks: list[tuple[GuidelineChunk, float]],
+) -> str:
+    parts: list[str] = []
+    if safety.mandatory_prefix:
+        parts.append(safety.mandatory_prefix)
+    if not chunks:
+        parts.append("No matching clinical guideline section found. Consult a supervisor or refer if unsure.")
+        return "\n\n".join(parts)
+    for ch, _ in chunks[:2]:
+        parts.append(f"[{ch.section_id}] {ch.content}")
+    return "\n\n".join(parts)
+
+
+async def generate_answer(
+    query: str,
+    safety: SafetyCheckResult,
+    chunks: list[tuple[GuidelineChunk, float]],
+    language: str = "en",
+) -> tuple[str, str]:
+    """Return (answer_text, model_used)."""
+    if safety.refusal_message:
+        return safety.refusal_message, "guardrail-refusal"
+
+    if settings.use_ollama and chunks:
+        prompt = _build_prompt(query, chunks, language)
+        model_name = "gemma4:e4b" if language == "am" else "gemma2:2b"
+        try:
+            async with httpx.AsyncClient(timeout=90.0) as client:
+                r = await client.post(
+                    f"{settings.ollama_base_url}/api/generate",
+                    json={
+                        "model": model_name,
+                        "prompt": prompt,
+                        "stream": False,
+                        "think": False,
+                        "options": {"num_predict": 220},
+                    },
+                )
+                if r.status_code == 200:
+                    text = (r.json().get("response") or "").strip()
+                    if text:
+                        if safety.mandatory_prefix:
+                            prefix = (
+                                "አስቸኳይ ማስጠንቀቂያ፡ የአደጋ ምልክት ተገኝቷል። ታካሚውን ወዲያውኑ ወደ ጤና ጣቢያ ወይም ሆስፒታል ይላኩ።"
+                                if language == "am"
+                                else safety.mandatory_prefix
+                            )
+                            text = f"{prefix}\n\n{text}"
+                        return text, model_name
+        except Exception:
+            pass
+
+    return _extractive_fallback(safety, chunks), "extractive-guideline-fallback"
+
+
+async def stream_answer_tokens(
+    query: str,
+    safety: SafetyCheckResult,
+    chunks: list[tuple[GuidelineChunk, float]],
+    language: str = "en",
+) -> AsyncIterator[str]:
+    """Yield text chunks for SSE streaming."""
+    if safety.refusal_message:
+        yield safety.refusal_message
+        return
+
+    if safety.mandatory_prefix:
+        yield f"{safety.mandatory_prefix}\n\n"
+
+    if settings.use_ollama and chunks:
+        prompt = _build_prompt(query, chunks, language)
+        model_name = "gemma4:e4b" if language == "am" else "gemma2:2b"
+        try:
+            async with httpx.AsyncClient(timeout=90.0) as client:
+                async with client.stream(
+                    "POST",
+                    f"{settings.ollama_base_url}/api/generate",
+                    json={"model": model_name, "prompt": prompt, "stream": True, "think": False},
+                ) as resp:
+                    if resp.status_code == 200:
+                        emitted = False
+                        async for line in resp.aiter_lines():
+                            if not line:
+                                continue
+                            payload = json.loads(line)
+                            tok = payload.get("response", "")
+                            if tok:
+                                emitted = True
+                                yield tok
+                            if payload.get("done"):
+                                break
+                        if emitted:
+                            return
+        except Exception:
+            pass
+
+    # Deterministic fallback stream
+    fallback = _extractive_fallback(
+        SafetyCheckResult(urgency=safety.urgency, red_flags=safety.red_flags),
+        chunks,
+    )
+    for word in fallback.split(" "):
+        yield word + " "
