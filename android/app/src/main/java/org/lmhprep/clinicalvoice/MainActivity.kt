@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.View
@@ -406,6 +407,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchOnDeviceSpeech() {
+        val canRunOffline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        } else {
+            false
+        }
+        if (!canRunOffline) {
+            Toast.makeText(
+                this,
+                "Offline voice pack unavailable — recording audio to sync when online",
+                Toast.LENGTH_LONG,
+            ).show()
+            ensureMicAndRecord()
+            return
+        }
         val localeTag = when (activeLanguageCode) {
             "am" -> "am-ET"
             "om" -> "om-ET"
