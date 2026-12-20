@@ -1,10 +1,13 @@
 package org.lmhprep.clinicalvoice
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -229,17 +232,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnVoice.setOnClickListener {
             if (isRecording) {
                 stopAndQueueVoice(dao)
-            } else {
+            } else if (isNetworkAvailable()) {
                 ensureMicAndRecord()
-            }
-        }
-
-        binding.btnVoice.setOnLongClickListener {
-            if (!isRecording) {
-                launchOnDeviceSpeech()
-                true
             } else {
-                false
+                launchOnDeviceSpeech()
             }
         }
     }
@@ -402,6 +398,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     private fun launchOnDeviceSpeech() {
         val localeTag = when (activeLanguageCode) {
             "am" -> "am-ET"
@@ -413,13 +416,15 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak clinical question (on-device)")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Offline voice · Speak clinical question")
         }
         try {
             stopTts()
             onDeviceSpeechLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "On-device speech unavailable — tap Mic to record", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "On-device speech unavailable — queueing audio instead", Toast.LENGTH_SHORT).show()
+            ensureMicAndRecord()
         }
     }
 
