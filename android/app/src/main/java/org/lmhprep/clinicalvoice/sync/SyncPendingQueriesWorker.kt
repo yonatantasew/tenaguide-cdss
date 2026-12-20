@@ -43,16 +43,17 @@ class SyncPendingQueriesWorker(
                 }
 
                 val resolvedQuery = res.transcript ?: item.queryText
+                val existingAnswer = item.answer
                 val keepLocalizedOffline = item.language != "en" &&
-                    item.answer != null &&
+                    existingAnswer != null &&
                     res.answer.contains("[") &&
-                    item.answer.startsWith(org.lmhprep.clinicalvoice.offline.LanguagePacks.get(item.language).urgentPrefix)
+                    existingAnswer.startsWith(org.lmhprep.clinicalvoice.offline.LanguagePacks.get(item.language).urgentPrefix)
                 dao.updateResult(
                     id = item.id,
                     queryText = resolvedQuery,
                     status = "synced",
                     urgency = res.urgency,
-                    answer = if (keepLocalizedOffline) item.answer else res.answer,
+                    answer = if (keepLocalizedOffline) existingAnswer!! else res.answer,
                     citations = res.citationsSummary.ifBlank { item.citations.orEmpty() },
                     ttsAudioPath = ttsPath,
                 )
