@@ -285,6 +285,7 @@ def _call_ollama(model: str, base_url: str, query: str, context: str) -> dict[st
             "prompt": prompt,
             "stream": False,
             "format": "json",
+            "think": False,
             "options": {"temperature": 0.1},
         }
     ).encode("utf-8")
@@ -295,7 +296,7 @@ def _call_ollama(model: str, base_url: str, query: str, context: str) -> dict[st
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             body = json.loads(resp.read().decode("utf-8"))
             parsed = json.loads(body.get("response", "{}"))
             if isinstance(parsed, dict) and {"urgency", "citations", "red_flags", "action_summary"} <= set(parsed.keys()):
