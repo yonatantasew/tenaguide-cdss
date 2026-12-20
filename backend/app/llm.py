@@ -45,6 +45,59 @@ def _extractive_fallback(
     return "\n\n".join(parts)
 
 
+_LLAMA_JSON_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "urgency": {"type": "string", "enum": ["routine", "urgent_referral", "out_of_scope"]},
+        "citations": {"type": "array", "items": {"type": "string"}},
+        "red_flags": {"type": "array", "items": {"type": "string"}},
+        "action_summary": {"type": "string"},
+    },
+    "required": ["urgency", "citations", "red_flags", "action_summary"],
+}
+
+_DISTILL_SYSTEM_PROMPT = (
+    "You are TenaGuide, an offline clinical decision-support assistant for community health workers. "
+    "Using ONLY the provided guideline context, return valid JSON with exact keys: "
+    'urgency ("routine" | "urgent_referral" | "out_of_scope"), '
+    "citations (list of section IDs), "
+    "red_flags (list of strings), "
+    "action_summary (1-2 concise sentences). "
+    "Never invent diagnoses or ignore danger signs."
+)
+
+
+async def _call_llama_server(query: str, chunks: list[tuple[GuidelineChunk, float]]) -> str | None:
+    context = "\n\n".join(f"[{ch.section_id}] {ch.title}\n{ch.content}" for ch, _ in chunks[:1])
+    messages = [
+        {"role": "system", "content": _DISTILL_SYSTEM_PROMPT},
+        {"role": "user", "content": f"Guideline context:\n{context}\n\nCHW query: {query}"},
+    ]
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(
+                f"{settings.llama_server_url.rstrip('/')}/v1/chat/completions",
+                json={
+                    "model": settings.llama_server_model,
+                    "messages": messages,
+                    "temperature": 0.0,
+                    "max_tokens": 256,
+                    "response_format": {"type": "json_object", "schema": _LLAMA_JSON_SCHEMA},
+                },
+            )
+            if r.status_code == 200:
+                raw = r.json()["choices"][0]["message"]["content"]
+                obj = json.loads(raw)
+                summary = str(obj.get("action_summary", "")).strip()
+                cits = [c for c in (obj.get("citations") or []) if c]
+                if summary:
+                    cite_tag = f" [{' '.join(cits)}]" if cits else ""
+                    return f"{summary}{cite_tag}"
+    except Exception:
+        return None
+    return None
+
+
 async def generate_answer(
     query: str,
     safety: SafetyCheckResult,
@@ -54,6 +107,13 @@ async def generate_answer(
     """Return (answer_text, model_used)."""
     if safety.refusal_message:
         return safety.refusal_message, "guardrail-refusal"
+
+    if settings.use_llama_server and chunks and language == "en":
+        text = await _call_llama_server(query, chunks)
+        if text:
+            if safety.mandatory_prefix:
+                text = f"{safety.mandatory_prefix}\n\n{text}"
+            return text, settings.llama_server_model
 
     if settings.use_ollama and chunks:
         prompt = _build_prompt(query, chunks, language)
@@ -100,6 +160,13 @@ async def stream_answer_tokens(
 
     if safety.mandatory_prefix:
         yield f"{safety.mandatory_prefix}\n\n"
+
+    if settings.use_llama_server and chunks and language == "en":
+        text = await _call_llama_server(query, chunks)
+        if text:
+            for word in text.split(" "):
+                yield word + " "
+            return
 
     if settings.use_ollama and chunks:
         prompt = _build_prompt(query, chunks, language)

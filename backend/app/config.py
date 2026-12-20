@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     ollama_embed_model: str = "nomic-embed-text:latest"
     ollama_chat_model: str = "gemma4:e4b"
     use_ollama: bool = True
+    use_llama_server: bool = False
+    llama_server_url: str = "http://127.0.0.1:8081"
+    llama_server_model: str = "tenaguide-270m"
     whisper_model_size: str = "tiny"
     whisper_cpp_model: Path = Path(__file__).resolve().parent.parent / "models" / "ggml-tiny-q5_1.bin"
     default_tts_voice_en: str = "en-US-JennyNeural"
