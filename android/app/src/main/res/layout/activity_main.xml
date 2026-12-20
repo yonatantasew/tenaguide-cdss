@@ -57,13 +57,21 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/swAmharic"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnLang"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="አማ"
+                android:layout_height="34dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="EN ▾"
+                android:textAllCaps="false"
                 android:textColor="@color/text_on_navy"
-                android:textSize="13sp" />
+                android:textSize="12sp"
+                app:cornerRadius="17dp"
+                app:strokeColor="@color/border_subtle" />
 
             <ImageButton
                 android:id="@+id/btnNewChat"

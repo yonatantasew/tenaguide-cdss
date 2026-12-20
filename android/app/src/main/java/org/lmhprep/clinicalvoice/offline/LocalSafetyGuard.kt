@@ -86,7 +86,7 @@ object LocalSafetyGuard {
                 return SafetyResult(
                     urgency = "out_of_scope",
                     redFlags = emptyList(),
-                    refusalMessage = if (language == "am") OUT_OF_SCOPE_MESSAGE_AM else OUT_OF_SCOPE_MESSAGE,
+                    refusalMessage = LanguagePacks.get(language).outOfScope,
                 )
             }
         }
@@ -105,7 +105,7 @@ object LocalSafetyGuard {
             return SafetyResult(
                 urgency = "urgent_referral",
                 redFlags = matched,
-                mandatoryPrefix = if (language == "am") URGENT_PREFIX_AM else URGENT_PREFIX_EN,
+                mandatoryPrefix = LanguagePacks.get(language).urgentPrefix,
             )
         }
         return SafetyResult(urgency = "routine", redFlags = emptyList())

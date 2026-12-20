@@ -17,6 +17,7 @@ import androidx.core.view.GravityCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -26,6 +27,7 @@ import org.lmhprep.clinicalvoice.data.ClinicalQueryDao
 import org.lmhprep.clinicalvoice.data.ClinicalQueryEntity
 import org.lmhprep.clinicalvoice.data.ConversationSummary
 import org.lmhprep.clinicalvoice.databinding.ActivityMainBinding
+import org.lmhprep.clinicalvoice.offline.LanguagePacks
 import org.lmhprep.clinicalvoice.offline.LocalGuidelineStore
 import org.lmhprep.clinicalvoice.sync.SyncPendingQueriesWorker
 import java.io.File
@@ -47,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private val sessionStartMs: Long = System.currentTimeMillis()
     private val currentConversationId = MutableStateFlow("")
     private var latestConversations: List<ConversationSummary> = emptyList()
+    private var activeLanguageCode: String = "en"
 
     private val requestMicPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -65,9 +68,27 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val prefs = getSharedPreferences("hep_assist_prefs", MODE_PRIVATE)
-        binding.swAmharic.isChecked = prefs.getBoolean("lang_am", false)
-        binding.swAmharic.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("lang_am", isChecked).apply()
+        activeLanguageCode = prefs.getString("language_code", null)
+            ?: if (prefs.getBoolean("lang_am", false)) "am" else "en"
+        binding.btnLang.text = "${LanguagePacks.get(activeLanguageCode).shortLabel} ▾"
+        binding.btnLang.setOnClickListener {
+            val packs = LanguagePacks.supported
+            val labels = packs.map { it.displayName }.toTypedArray()
+            val checked = packs.indexOfFirst { it.code == activeLanguageCode }.coerceAtLeast(0)
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Language")
+                .setSingleChoiceItems(labels, checked) { dialog, idx ->
+                    val chosen = packs[idx]
+                    activeLanguageCode = chosen.code
+                    prefs.edit()
+                        .putString("language_code", chosen.code)
+                        .putBoolean("lang_am", chosen.code == "am")
+                        .apply()
+                    binding.btnLang.text = "${chosen.shortLabel} ▾"
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
 
         val initialConvId = prefs.getString("active_conversation_id", null)
@@ -252,7 +273,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun selectedLanguage(): String = if (binding.swAmharic.isChecked) "am" else "en"
+    private fun selectedLanguage(): String = activeLanguageCode
 
     private fun ensureMicAndRecord() {
         val hasPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==

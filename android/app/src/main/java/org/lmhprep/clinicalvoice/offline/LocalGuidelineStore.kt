@@ -49,24 +49,14 @@ class LocalGuidelineStore(val chunks: List<GuidelineChunk>) {
         val hits = search(query, topK = 1)
         val parts = mutableListOf<String>()
         safety.mandatoryPrefix?.let { parts.add(it) }
+        val pack = LanguagePacks.get(language)
         if (hits.isEmpty()) {
-            parts.add(
-                if (language == "am") {
-                    "ተዛማጅ የመመሪያ ክፍል አልተገኘም። እርግጠኛ ካልሆኑ ተቆጣጣሪ ያማክሩ ወይም ወደ ጤና ጣቢያ ይላኩ።"
-                } else {
-                    "No matching local guideline section found. Consult a supervisor or refer if unsure."
-                }
-            )
+            parts.add(pack.notFound)
         } else {
             val top = hits.first().chunk
-            if (language == "am") {
-                val amSummary = amharicSummaries[top.sectionId]
-                if (amSummary != null) {
-                    parts.add("[${top.sectionId}] $amSummary")
-                } else {
-                    val cleanBody = top.content.removePrefix("${top.sectionId}:").trimStart()
-                    parts.add("[${top.sectionId}] $cleanBody")
-                }
+            val localized = pack.summaries[top.sectionId]
+            if (localized != null) {
+                parts.add("[${top.sectionId}] $localized")
             } else {
                 val cleanBody = top.content.removePrefix("${top.sectionId}:").trimStart()
                 parts.add("[${top.sectionId}] $cleanBody")
