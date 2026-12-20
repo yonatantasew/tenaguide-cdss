@@ -43,26 +43,43 @@ class SyncPendingQueriesWorker(
                 }
 
                 val resolvedQuery = res.transcript ?: item.queryText
+                val keepLocalizedOffline = item.language != "en" &&
+                    item.answer != null &&
+                    res.answer.contains("[") &&
+                    item.answer.startsWith(org.lmhprep.clinicalvoice.offline.LanguagePacks.get(item.language).urgentPrefix)
                 dao.updateResult(
                     id = item.id,
                     queryText = resolvedQuery,
                     status = "synced",
                     urgency = res.urgency,
-                    answer = res.answer,
-                    citations = res.citationsSummary,
+                    answer = if (keepLocalizedOffline) item.answer else res.answer,
+                    citations = res.citationsSummary.ifBlank { item.citations.orEmpty() },
                     ttsAudioPath = ttsPath,
                 )
             } catch (e: CdssHttpException) {
                 if (e.code in 400..499) {
-                    dao.updateResult(
-                        id = item.id,
-                        queryText = item.queryText,
-                        status = "failed",
-                        urgency = "error",
-                        answer = "Could not process request (${e.code}): ${e.message ?: "check audio/query"}",
-                        citations = "",
-                        ttsAudioPath = null,
-                    )
+                    if (item.answer == null) {
+                        dao.updateResult(
+                            id = item.id,
+                            queryText = item.queryText,
+                            status = "failed",
+                            urgency = "error",
+                            answer = "Could not process request (${e.code}): ${e.message ?: "check audio/query"}",
+                            citations = "",
+                            ttsAudioPath = null,
+                        )
+                    } else {
+                        // Preserve the verified offline answer instead of replacing a safety alert with a raw HTTP error.
+                        dao.updateResult(
+                            id = item.id,
+                            queryText = item.queryText,
+                            status = "synced",
+                            urgency = item.urgency ?: "routine",
+                            answer = item.answer,
+                            citations = item.citations.orEmpty(),
+                            ttsAudioPath = item.ttsAudioPath,
+                        )
+                    }
                 } else {
                     anyFailed = true
                 }
