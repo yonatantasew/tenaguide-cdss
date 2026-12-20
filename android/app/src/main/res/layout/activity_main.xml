@@ -61,6 +61,44 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!-- Conversation Controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNewChat"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="+ New Chat"
+            android:textAllCaps="false"
+            android:textColor="@color/text_on_navy"
+            android:textSize="12sp"
+            app:strokeColor="@color/text_on_navy_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnChats"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Chats (0)"
+            android:textAllCaps="false"
+            android:textColor="@color/text_on_navy_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <!-- Chat Area / Welcome Empty State -->
     <FrameLayout
         android:layout_width="match_parent"

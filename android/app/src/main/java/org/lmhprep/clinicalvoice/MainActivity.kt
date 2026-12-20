@@ -14,15 +14,25 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import org.lmhprep.clinicalvoice.data.CdssDatabase
 import org.lmhprep.clinicalvoice.data.ClinicalQueryDao
 import org.lmhprep.clinicalvoice.data.ClinicalQueryEntity
+import org.lmhprep.clinicalvoice.data.ConversationSummary
 import org.lmhprep.clinicalvoice.databinding.ActivityMainBinding
 import org.lmhprep.clinicalvoice.offline.LocalGuidelineStore
 import org.lmhprep.clinicalvoice.sync.SyncPendingQueriesWorker
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -33,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var lastAutoPlayedId: Long = -1L
     private val sessionStartMs: Long = System.currentTimeMillis()
+    private val currentConversationId = MutableStateFlow("")
+    private var latestConversations: List<ConversationSummary> = emptyList()
 
     private val requestMicPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -56,6 +68,13 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("lang_am", isChecked).apply()
         }
 
+        val initialConvId = prefs.getString("active_conversation_id", null)
+            ?.takeIf { it.isNotBlank() }
+            ?: UUID.randomUUID().toString().also {
+                prefs.edit().putString("active_conversation_id", it).apply()
+            }
+        currentConversationId.value = initialConvId
+
         val dao = CdssDatabase.get(this).clinicalQueryDao()
 
         chatAdapter = ChatAdapter { path -> playTtsFile(path) }
@@ -75,21 +94,63 @@ class MainActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            dao.observeAll().collect { items ->
-                binding.layoutWelcome.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-                binding.rvChat.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-                chatAdapter.submitList(items) {
-                    if (items.isNotEmpty()) {
-                        binding.rvChat.scrollToPosition(items.size - 1)
+            dao.observeConversations().collect { convs ->
+                latestConversations = convs
+                binding.btnChats.text = "Chats (${convs.size})"
+            }
+        }
+
+        lifecycleScope.launch {
+            currentConversationId
+                .flatMapLatest { convId -> dao.observeByConversation(convId) }
+                .collect { items ->
+                    binding.layoutWelcome.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+                    binding.rvChat.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+                    chatAdapter.submitList(items) {
+                        if (items.isNotEmpty()) {
+                            binding.rvChat.scrollToPosition(items.size - 1)
+                        }
+                    }
+                    val latest = items.lastOrNull()
+                    val latestTts = latest?.ttsAudioPath?.takeIf { File(it).exists() }
+                    if (latest != null && latestTts != null && latest.id != lastAutoPlayedId && latest.createdAtMs >= sessionStartMs) {
+                        lastAutoPlayedId = latest.id
+                        playTtsFile(latestTts)
                     }
                 }
-                val latest = items.lastOrNull()
-                val latestTts = latest?.ttsAudioPath?.takeIf { File(it).exists() }
-                if (latest != null && latestTts != null && latest.id != lastAutoPlayedId && latest.createdAtMs >= sessionStartMs) {
-                    lastAutoPlayedId = latest.id
-                    playTtsFile(latestTts)
-                }
+        }
+
+        binding.btnNewChat.setOnClickListener {
+            val newId = UUID.randomUUID().toString()
+            currentConversationId.value = newId
+            prefs.edit().putString("active_conversation_id", newId).apply()
+            binding.etQuery.text?.clear()
+        }
+
+        binding.btnChats.setOnClickListener {
+            if (latestConversations.isEmpty()) {
+                Toast.makeText(this, "No saved conversations yet", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+            val labels = latestConversations.map { conv ->
+                val activeMark = if (conv.conversationId == currentConversationId.value) "● " else ""
+                val title = conv.title.take(42).let { if (conv.title.length > 42) "$it…" else it }
+                "$activeMark$title\n${conv.messageCount} msg · ${fmt.format(Date(conv.lastMessageAtMs))}"
+            }.toTypedArray()
+
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Conversations")
+                .setItems(labels) { _, idx ->
+                    val chosen = latestConversations[idx].conversationId
+                    currentConversationId.value = chosen
+                    prefs.edit().putString("active_conversation_id", chosen).apply()
+                }
+                .setPositiveButton("New Chat") { _, _ ->
+                    binding.btnNewChat.performClick()
+                }
+                .setNegativeButton("Close", null)
+                .show()
         }
 
         binding.btnAsk.setOnClickListener {
@@ -132,6 +193,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             dao.insert(
                 ClinicalQueryEntity(
+                    conversationId = currentConversationId.value,
                     queryText = query,
                     language = lang,
                     urgency = safety.urgency,
@@ -206,6 +268,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             dao.insert(
                 ClinicalQueryEntity(
+                    conversationId = currentConversationId.value,
                     queryText = "Voice query",
                     language = lang,
                     audioFilePath = audioFile.absolutePath,

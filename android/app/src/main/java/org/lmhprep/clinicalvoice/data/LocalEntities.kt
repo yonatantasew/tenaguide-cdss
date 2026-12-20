@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "clinical_queries")
 data class ClinicalQueryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val conversationId: String = "default",
     val queryText: String,
     val language: String = "en",
     val audioFilePath: String? = null,
@@ -23,6 +24,13 @@ data class ClinicalQueryEntity(
     val citations: String? = null,
     val ttsAudioPath: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
+)
+
+data class ConversationSummary(
+    val conversationId: String,
+    val title: String,
+    val messageCount: Int,
+    val lastMessageAtMs: Long,
 )
 
 @Dao
@@ -42,6 +50,20 @@ interface ClinicalQueryDao {
     @Query("SELECT * FROM clinical_queries ORDER BY createdAtMs ASC")
     fun observeAll(): Flow<List<ClinicalQueryEntity>>
 
+    @Query("SELECT * FROM clinical_queries WHERE conversationId = :conversationId ORDER BY createdAtMs ASC")
+    fun observeByConversation(conversationId: String): Flow<List<ClinicalQueryEntity>>
+
+    @Query(
+        "SELECT conversationId, " +
+            "(SELECT queryText FROM clinical_queries q2 WHERE q2.conversationId = q.conversationId ORDER BY q2.createdAtMs ASC LIMIT 1) AS title, " +
+            "COUNT(*) AS messageCount, " +
+            "MAX(createdAtMs) AS lastMessageAtMs " +
+            "FROM clinical_queries q " +
+            "GROUP BY conversationId " +
+            "ORDER BY lastMessageAtMs DESC"
+    )
+    fun observeConversations(): Flow<List<ConversationSummary>>
+
     @Query(
         "UPDATE clinical_queries SET queryText = :queryText, status = :status, urgency = :urgency, " +
             "answer = :answer, citations = :citations, ttsAudioPath = :ttsAudioPath WHERE id = :id"
@@ -57,7 +79,7 @@ interface ClinicalQueryDao {
     )
 }
 
-@Database(entities = [ClinicalQueryEntity::class], version = 2, exportSchema = false)
+@Database(entities = [ClinicalQueryEntity::class], version = 3, exportSchema = false)
 abstract class CdssDatabase : RoomDatabase() {
     abstract fun clinicalQueryDao(): ClinicalQueryDao
 
