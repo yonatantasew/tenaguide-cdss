@@ -12,10 +12,10 @@ import org.lmhprep.clinicalvoice.databinding.ItemChatTurnBinding
 import java.io.File
 
 class ChatAdapter(
-    private val onPlayClick: (String) -> Unit,
+    private val onPlayClick: (ClinicalQueryEntity) -> Unit,
 ) : ListAdapter<ClinicalQueryEntity, ChatAdapter.ChatViewHolder>(DiffCallback) {
 
-    var playingPath: String? = null
+    var playingKey: String? = null
         set(value) {
             if (field == value) return
             field = value
@@ -24,7 +24,7 @@ class ChatAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChatViewHolder {
         val binding = ItemChatTurnBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        return ChatViewHolder(binding, onPlayClick) { playingPath }
+        return ChatViewHolder(binding, onPlayClick) { playingKey }
     }
 
     override fun onBindViewHolder(holder: ChatViewHolder, position: Int) {
@@ -33,8 +33,8 @@ class ChatAdapter(
 
     class ChatViewHolder(
         private val binding: ItemChatTurnBinding,
-        private val onPlayClick: (String) -> Unit,
-        private val currentPlayingPath: () -> String?,
+        private val onPlayClick: (ClinicalQueryEntity) -> Unit,
+        private val currentPlayingKey: () -> String?,
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: ClinicalQueryEntity) {
@@ -91,11 +91,13 @@ class ChatAdapter(
             }
 
             val ttsPath = item.ttsAudioPath?.takeIf { File(it).exists() }
-            if (ttsPath != null) {
+            val hasText = !item.answer.isNullOrBlank()
+            if (ttsPath != null || hasText) {
+                val key = ttsPath ?: "tts_${item.id}"
                 binding.btnPlayItem.visibility = View.VISIBLE
-                val isPlaying = ttsPath == currentPlayingPath()
+                val isPlaying = key == currentPlayingKey()
                 binding.btnPlayItem.text = if (isPlaying) "Stop" else "Play Audio"
-                binding.btnPlayItem.setOnClickListener { onPlayClick(ttsPath) }
+                binding.btnPlayItem.setOnClickListener { onPlayClick(item) }
             } else {
                 binding.btnPlayItem.visibility = View.GONE
             }

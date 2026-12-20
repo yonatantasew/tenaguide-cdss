@@ -1,11 +1,15 @@
 package org.lmhprep.clinicalvoice
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -45,12 +49,26 @@ class MainActivity : AppCompatActivity() {
     private var currentAudioFile: File? = null
     private var isRecording = false
     private var mediaPlayer: MediaPlayer? = null
-    private var playingTtsPath: String? = null
+    private var ttsEngine: TextToSpeech? = null
+    private var ttsReady = false
+    private var playingTtsKey: String? = null
     private var lastAutoPlayedId: Long = -1L
+    private lateinit var activeDao: ClinicalQueryDao
     private val sessionStartMs: Long = System.currentTimeMillis()
     private val currentConversationId = MutableStateFlow("")
     private var latestConversations: List<ConversationSummary> = emptyList()
     private var activeLanguageCode: String = "en"
+
+    private val onDeviceSpeechLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+            if (!text.isNullOrBlank()) {
+                submitTextQuery(activeDao, text)
+            }
+        }
+    }
 
     private val requestMicPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -100,8 +118,25 @@ class MainActivity : AppCompatActivity() {
         currentConversationId.value = initialConvId
 
         val dao = CdssDatabase.get(this).clinicalQueryDao()
+        activeDao = dao
 
-        chatAdapter = ChatAdapter { path -> playTtsFile(path) }
+        ttsEngine = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                ttsEngine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { stopTts() }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        runOnUiThread { stopTts() }
+                    }
+                })
+            }
+        }
+
+        chatAdapter = ChatAdapter { item -> togglePlayItem(item) }
         binding.rvChat.apply {
             layoutManager = LinearLayoutManager(this@MainActivity).apply { stackFromEnd = true }
             adapter = chatAdapter
@@ -196,6 +231,15 @@ class MainActivity : AppCompatActivity() {
                 stopAndQueueVoice(dao)
             } else {
                 ensureMicAndRecord()
+            }
+        }
+
+        binding.btnVoice.setOnLongClickListener {
+            if (!isRecording) {
+                launchOnDeviceSpeech()
+                true
+            } else {
+                false
             }
         }
     }
@@ -358,8 +402,59 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun launchOnDeviceSpeech() {
+        val localeTag = when (activeLanguageCode) {
+            "am" -> "am-ET"
+            "om" -> "om-ET"
+            "ti" -> "ti-ET"
+            "so" -> "so-SO"
+            else -> "en-US"
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak clinical question (on-device)")
+        }
+        try {
+            stopTts()
+            onDeviceSpeechLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "On-device speech unavailable — tap Mic to record", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun togglePlayItem(item: ClinicalQueryEntity) {
+        val mp3Path = item.ttsAudioPath?.takeIf { File(it).exists() }
+        if (mp3Path != null) {
+            playTtsFile(mp3Path)
+            return
+        }
+        val text = item.answer?.replace("**", "")?.takeIf { it.isNotBlank() } ?: return
+        val key = "tts_${item.id}"
+        if (playingTtsKey == key) {
+            stopTts()
+            return
+        }
+        if (!ttsReady) {
+            Toast.makeText(this, "On-device speech not ready", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stopTts()
+        val locale = when (item.language) {
+            "am" -> Locale("am", "ET")
+            "om" -> Locale("om", "ET")
+            "ti" -> Locale("ti", "ET")
+            "so" -> Locale("so", "SO")
+            else -> Locale.US
+        }
+        ttsEngine?.language = locale
+        playingTtsKey = key
+        chatAdapter.playingKey = key
+        ttsEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, key)
+    }
+
     private fun playTtsFile(path: String) {
-        if (playingTtsPath == path && mediaPlayer?.isPlaying == true) {
+        if (playingTtsKey == path && mediaPlayer?.isPlaying == true) {
             stopTts()
             return
         }
@@ -371,8 +466,8 @@ class MainActivity : AppCompatActivity() {
                 prepare()
                 start()
             }
-            playingTtsPath = path
-            chatAdapter.playingPath = path
+            playingTtsKey = path
+            chatAdapter.playingKey = path
         } catch (_: Exception) {
             stopTts()
         }
@@ -387,9 +482,13 @@ class MainActivity : AppCompatActivity() {
         }
         mediaPlayer?.release()
         mediaPlayer = null
-        playingTtsPath = null
+        try {
+            ttsEngine?.stop()
+        } catch (_: Exception) {
+        }
+        playingTtsKey = null
         if (::chatAdapter.isInitialized) {
-            chatAdapter.playingPath = null
+            chatAdapter.playingKey = null
         }
     }
 
@@ -407,5 +506,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         recorder?.release()
         stopTts()
+        ttsEngine?.shutdown()
+        ttsEngine = null
     }
 }
