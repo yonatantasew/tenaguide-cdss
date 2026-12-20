@@ -48,4 +48,19 @@ class LocalSafetyAndGuidelineTest {
         assertTrue(!answer.contains("[ANC-2] ANC-2:"))
         assertTrue(answer.contains("URGENT REFERRAL ALERT"))
     }
+
+    @Test
+    fun returnsFullAmharicOfflineAnswerWhenLanguageIsAm() {
+        val sample = """
+            # Sample
+            ## ANC-2: Pregnancy Danger Signs
+            Severe headache, blurred vision, vaginal bleeding require urgent referral.
+        """.trimIndent()
+        val store = LocalGuidelineStore(LocalGuidelineStore.parseMarkdown("maternal_anc.md", sample))
+        val (safety, answer) = store.buildOfflineAnswer("Pregnant woman has severe headache and blurred vision", language = "am")
+        assertEquals("urgent_referral", safety.urgency)
+        assertTrue(answer.contains("አስቸኳይ ማስጠንቀቂያ"))
+        assertTrue(answer.contains("[ANC-2] የእርግዝና አደጋ ምልክቶች"))
+        assertTrue(!answer.contains("Immediate referral"))
+    }
 }

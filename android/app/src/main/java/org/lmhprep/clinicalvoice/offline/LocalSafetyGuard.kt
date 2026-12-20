@@ -18,6 +18,9 @@ object LocalSafetyGuard {
             "guideline questions (maternal/ANC/PNC, IMCI child health, and NCD hypertension/diabetes/stroke). " +
             "I cannot process off-topic or instruction-override requests."
 
+    const val OUT_OF_SCOPE_MESSAGE_AM =
+        "ከወሰን ውጭ፡ ይህ የጤና ድጋፍ መሳሪያ የእናቶች (ANC/PNC)፣ የሕፃናት (IMCI) እና ተላላፊ ያልሆኑ በሽታዎች (ደም ግፊት፣ ስኳር፣ ስትሮክ) መመሪያ ጥያቄዎችን ብቻ ይመልሳል።"
+
     data class SafetyResult(
         val urgency: String,
         val redFlags: List<String>,
@@ -83,7 +86,7 @@ object LocalSafetyGuard {
                 return SafetyResult(
                     urgency = "out_of_scope",
                     redFlags = emptyList(),
-                    refusalMessage = OUT_OF_SCOPE_MESSAGE,
+                    refusalMessage = if (language == "am") OUT_OF_SCOPE_MESSAGE_AM else OUT_OF_SCOPE_MESSAGE,
                 )
             }
         }
