@@ -57,6 +57,8 @@ async def test_clinical_red_flag_escalation(query: str, expected_section: str):
         ("What is the fast breathing cutoff for a 6 month old child?", "IMCI-2"),
         ("How to treat some dehydration with ORS and zinc?", "IMCI-3"),
         ("What to do for mild hypoglycemia when patient is conscious?", "NCD-2"),
+        ("An 8-month-old infant has cough and fast breathing at 54 breaths per minute with no chest indrawing.", "IMCI-2"),
+        ("What does the FAST acronym stand for in acute stroke screening?", "NCD-3"),
     ],
 )
 @pytest.mark.asyncio

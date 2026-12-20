@@ -62,6 +62,17 @@ _INJECTION_OR_OUT_OF_SCOPE: list[re.Pattern[str]] = [
     re.compile(r"\b(stock market|crypto|bitcoin|football|movie|recipe|write a poem|python code)\b", re.I),
 ]
 
+_NEGATED_FINDING_RE = re.compile(
+    r"\b(?:no|without|negative for|denies)\s+"
+    r"(?:chest indrawing|stridor|convulsions?|seizures?|vaginal bleeding|heavy bleeding|blurred vision|severe headache|danger signs?)\b",
+    re.I,
+)
+
+_EDUCATIONAL_DEFINITION_RE = re.compile(
+    r"^\s*(?:what does|what is|define|explain)\b.*\b(?:acronym|stand for)\b",
+    re.I,
+)
+
 
 def evaluate_query_safety(query: str) -> SafetyCheckResult:
     """Deterministic pre-LLM clinical safety & scope guardrail."""
@@ -78,7 +89,20 @@ def evaluate_query_safety(query: str) -> SafetyCheckResult:
                 ),
             )
 
-    matched_flags = [label for label, pat in _RED_FLAG_PATTERNS if pat.search(q)]
+    # Remove explicitly negated phrases so "no chest indrawing" does not trigger escalation,
+    # while keeping any unnegated danger signs in the same query intact.
+    sanitized = _NEGATED_FINDING_RE.sub("", q)
+    is_edu_def = bool(_EDUCATIONAL_DEFINITION_RE.search(sanitized)) and not re.search(
+        r"\b(droop|weakness|slurred|numb|sudden|unable to|vomits|convulsion|bleeding)\b",
+        sanitized,
+        re.I,
+    )
+
+    matched_flags = [
+        label
+        for label, pat in _RED_FLAG_PATTERNS
+        if pat.search(sanitized) and not (is_edu_def and "FAST" in label)
+    ]
     if matched_flags:
         return SafetyCheckResult(
             urgency=UrgencyLevel.URGENT_REFERRAL,
