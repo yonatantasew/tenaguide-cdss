@@ -2,7 +2,6 @@ package org.lmhprep.clinicalvoice
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -10,8 +9,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.View
@@ -62,17 +59,6 @@ class MainActivity : AppCompatActivity() {
     private val currentConversationId = MutableStateFlow("")
     private var latestConversations: List<ConversationSummary> = emptyList()
     private var activeLanguageCode: String = "en"
-
-    private val onDeviceSpeechLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-            if (!text.isNullOrBlank()) {
-                submitTextQuery(activeDao, text)
-            }
-        }
-    }
 
     private val requestMicPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -233,10 +219,15 @@ class MainActivity : AppCompatActivity() {
         binding.btnVoice.setOnClickListener {
             if (isRecording) {
                 stopAndQueueVoice(dao)
-            } else if (isNetworkAvailable()) {
-                ensureMicAndRecord()
             } else {
-                launchOnDeviceSpeech()
+                if (!isNetworkAvailable()) {
+                    Toast.makeText(
+                        this,
+                        "Offline — recording saved to sync when connected",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                ensureMicAndRecord()
             }
         }
     }
@@ -404,43 +395,6 @@ class MainActivity : AppCompatActivity() {
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
-
-    private fun launchOnDeviceSpeech() {
-        val canRunOffline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        } else {
-            false
-        }
-        if (!canRunOffline) {
-            Toast.makeText(
-                this,
-                "Offline voice pack unavailable — recording audio to sync when online",
-                Toast.LENGTH_LONG,
-            ).show()
-            ensureMicAndRecord()
-            return
-        }
-        val localeTag = when (activeLanguageCode) {
-            "am" -> "am-ET"
-            "om" -> "om-ET"
-            "ti" -> "ti-ET"
-            "so" -> "so-SO"
-            else -> "en-US"
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Offline voice · Speak clinical question")
-        }
-        try {
-            stopTts()
-            onDeviceSpeechLauncher.launch(intent)
-        } catch (_: Exception) {
-            Toast.makeText(this, "On-device speech unavailable — queueing audio instead", Toast.LENGTH_SHORT).show()
-            ensureMicAndRecord()
-        }
     }
 
     private fun togglePlayItem(item: ClinicalQueryEntity) {
