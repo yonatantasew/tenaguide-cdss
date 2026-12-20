@@ -7,14 +7,15 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.GravityCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -96,7 +97,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             dao.observeConversations().collect { convs ->
                 latestConversations = convs
-                binding.btnChats.text = "Chats (${convs.size})"
+                renderDrawerConversations(convs, prefs)
             }
         }
 
@@ -111,6 +112,7 @@ class MainActivity : AppCompatActivity() {
                             binding.rvChat.scrollToPosition(items.size - 1)
                         }
                     }
+                    renderDrawerConversations(latestConversations, prefs)
                     val latest = items.lastOrNull()
                     val latestTts = latest?.ttsAudioPath?.takeIf { File(it).exists() }
                     if (latest != null && latestTts != null && latest.id != lastAutoPlayedId && latest.createdAtMs >= sessionStartMs) {
@@ -120,38 +122,19 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
-        binding.btnNewChat.setOnClickListener {
+        val startNewChat = {
             val newId = UUID.randomUUID().toString()
             currentConversationId.value = newId
             prefs.edit().putString("active_conversation_id", newId).apply()
             binding.etQuery.text?.clear()
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
         }
 
-        binding.btnChats.setOnClickListener {
-            if (latestConversations.isEmpty()) {
-                Toast.makeText(this, "No saved conversations yet", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
-            val labels = latestConversations.map { conv ->
-                val activeMark = if (conv.conversationId == currentConversationId.value) "● " else ""
-                val title = conv.title.take(42).let { if (conv.title.length > 42) "$it…" else it }
-                "$activeMark$title\n${conv.messageCount} msg · ${fmt.format(Date(conv.lastMessageAtMs))}"
-            }.toTypedArray()
-
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Conversations")
-                .setItems(labels) { _, idx ->
-                    val chosen = latestConversations[idx].conversationId
-                    currentConversationId.value = chosen
-                    prefs.edit().putString("active_conversation_id", chosen).apply()
-                }
-                .setPositiveButton("New Chat") { _, _ ->
-                    binding.btnNewChat.performClick()
-                }
-                .setNegativeButton("Close", null)
-                .show()
+        binding.btnMenu.setOnClickListener {
+            binding.drawerLayout.openDrawer(GravityCompat.START)
         }
+        binding.btnNewChat.setOnClickListener { startNewChat() }
+        binding.btnDrawerNewChat.setOnClickListener { startNewChat() }
 
         binding.btnAsk.setOnClickListener {
             val q = binding.etQuery.text.toString().trim()
@@ -171,6 +154,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSync.setOnClickListener {
             SyncPendingQueriesWorker.enqueue(this)
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            Toast.makeText(this, "Sync queued", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnVoice.setOnClickListener {
@@ -203,6 +188,58 @@ class MainActivity : AppCompatActivity() {
             )
             binding.etQuery.text?.clear()
             SyncPendingQueriesWorker.enqueue(this@MainActivity)
+        }
+    }
+
+    private fun renderDrawerConversations(
+        convs: List<ConversationSummary>,
+        prefs: android.content.SharedPreferences,
+    ) {
+        val container = binding.drawerRecentList
+        container.removeAllViews()
+        if (convs.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "No conversations yet"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_on_navy_muted))
+                textSize = 13f
+                setPadding(8, 12, 8, 12)
+            }
+            container.addView(empty)
+            return
+        }
+        val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+        val padH = (12 * resources.displayMetrics.density).toInt()
+        val padV = (10 * resources.displayMetrics.density).toInt()
+        val gap = (6 * resources.displayMetrics.density).toInt()
+        convs.forEach { conv ->
+            val isActive = conv.conversationId == currentConversationId.value
+            val title = conv.title.take(36).let { if (conv.title.length > 36) "$it…" else it }
+            val tv = TextView(this).apply {
+                text = "$title\n${conv.messageCount} msg · ${fmt.format(Date(conv.lastMessageAtMs))}"
+                textSize = 13.5f
+                setTextColor(
+                    ContextCompat.getColor(
+                        this@MainActivity,
+                        if (isActive) R.color.text_on_navy else R.color.text_on_navy_muted,
+                    )
+                )
+                setPadding(padH, padV, padH, padV)
+                if (isActive) {
+                    background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_pill)
+                } else {
+                    setBackgroundResource(android.R.color.transparent)
+                }
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = gap }
+                setOnClickListener {
+                    currentConversationId.value = conv.conversationId
+                    prefs.edit().putString("active_conversation_id", conv.conversationId).apply()
+                    binding.drawerLayout.closeDrawer(GravityCompat.START)
+                }
+            }
+            container.addView(tv)
         }
     }
 
