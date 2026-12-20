@@ -34,6 +34,16 @@ class ChatAdapter(
             binding.tvUserBubble.text = item.queryText
 
             val (badgeText, bgColor, fgColor) = when {
+                item.status == "pending" && item.urgency == "urgent_referral" -> Triple(
+                    "OFFLINE · URGENT REFERRAL · ${item.language.uppercase()}",
+                    R.color.urgent_bg,
+                    R.color.urgent_fg,
+                )
+                item.status == "pending" && item.answer != null -> Triple(
+                    "OFFLINE · ${(item.urgency ?: "routine").replace('_', ' ').uppercase()} · ${item.language.uppercase()}",
+                    R.color.routine_bg,
+                    R.color.routine_fg,
+                )
                 item.status == "pending" -> Triple(
                     "SYNCING · ${item.language.uppercase()}",
                     R.color.pending_bg,

@@ -19,6 +19,7 @@ import org.lmhprep.clinicalvoice.data.CdssDatabase
 import org.lmhprep.clinicalvoice.data.ClinicalQueryDao
 import org.lmhprep.clinicalvoice.data.ClinicalQueryEntity
 import org.lmhprep.clinicalvoice.databinding.ActivityMainBinding
+import org.lmhprep.clinicalvoice.offline.LocalGuidelineStore
 import org.lmhprep.clinicalvoice.sync.SyncPendingQueriesWorker
 import java.io.File
 
@@ -120,10 +121,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val localGuidelines by lazy { LocalGuidelineStore.fromAssets(this) }
+
     private fun submitTextQuery(dao: ClinicalQueryDao, query: String) {
         val lang = selectedLanguage()
+        val (safety, offlineAnswer) = localGuidelines.buildOfflineAnswer(query, lang)
+        val offlineCitations = localGuidelines.search(query, topK = 2)
+            .joinToString(" | ") { "${it.chunk.sectionId}: ${it.chunk.title}" }
+            .ifBlank { null }
         lifecycleScope.launch {
-            dao.insert(ClinicalQueryEntity(queryText = query, language = lang))
+            dao.insert(
+                ClinicalQueryEntity(
+                    queryText = query,
+                    language = lang,
+                    urgency = safety.urgency,
+                    answer = offlineAnswer,
+                    citations = offlineCitations,
+                )
+            )
             binding.etQuery.text?.clear()
             SyncPendingQueriesWorker.enqueue(this@MainActivity)
         }
