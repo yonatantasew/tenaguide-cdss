@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.GravityCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,6 +136,14 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnNewChat.setOnClickListener { startNewChat() }
         binding.btnDrawerNewChat.setOnClickListener { startNewChat() }
+
+        binding.etQuery.doAfterTextChanged { text ->
+            val hasText = !text.isNullOrBlank()
+            if (!isRecording) {
+                binding.btnAsk.visibility = if (hasText) View.VISIBLE else View.GONE
+                binding.btnVoice.visibility = if (hasText) View.GONE else View.VISIBLE
+            }
+        }
 
         binding.btnAsk.setOnClickListener {
             val q = binding.etQuery.text.toString().trim()
@@ -275,7 +284,11 @@ class MainActivity : AppCompatActivity() {
             recorder = mr
             currentAudioFile = outFile
             isRecording = true
-            binding.btnVoice.text = "Stop"
+            binding.btnAsk.visibility = View.GONE
+            binding.btnVoice.visibility = View.VISIBLE
+            binding.btnVoice.setImageResource(R.drawable.ic_stop_24)
+            binding.btnVoice.backgroundTintList = ContextCompat.getColorStateList(this, R.color.urgent_bg)
+            binding.btnVoice.imageTintList = ContextCompat.getColorStateList(this, R.color.urgent_fg)
             binding.tvRecordingBanner.visibility = View.VISIBLE
         } catch (e: Exception) {
             mr.release()
@@ -292,7 +305,12 @@ class MainActivity : AppCompatActivity() {
             recorder?.release()
             recorder = null
             isRecording = false
-            binding.btnVoice.text = "Mic"
+            val hasText = !binding.etQuery.text.isNullOrBlank()
+            binding.btnVoice.setImageResource(R.drawable.ic_mic_24)
+            binding.btnVoice.backgroundTintList = ContextCompat.getColorStateList(this, R.color.bg_user_bubble)
+            binding.btnVoice.imageTintList = ContextCompat.getColorStateList(this, R.color.text_primary)
+            binding.btnVoice.visibility = if (hasText) View.GONE else View.VISIBLE
+            binding.btnAsk.visibility = if (hasText) View.VISIBLE else View.GONE
             binding.tvRecordingBanner.visibility = View.GONE
         }
 

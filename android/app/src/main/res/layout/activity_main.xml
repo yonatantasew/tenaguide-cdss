@@ -163,17 +163,20 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Recording Status Banner -->
+        <!-- Recording Status Pill -->
         <TextView
             android:id="@+id/tvRecordingBanner"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@color/urgent_bg"
-            android:gravity="center"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_pill"
+            android:backgroundTint="@color/urgent_bg"
+            android:paddingHorizontal="14dp"
             android:paddingVertical="6dp"
-            android:text="Listening... tap Stop when finished"
+            android:text="● Listening… tap stop when finished"
             android:textColor="@color/urgent_fg"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -206,36 +209,28 @@
                 android:textColorHint="@color/text_secondary"
                 android:textSize="15sp" />
 
-            <com.google.android.material.button.MaterialButton
+            <ImageButton
                 android:id="@+id/btnVoice"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
+                android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:text="Mic"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                app:backgroundTint="@color/bg_user_bubble"
-                app:cornerRadius="20dp" />
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/bg_user_bubble"
+                android:contentDescription="Voice chat"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_mic_24" />
 
-            <com.google.android.material.button.MaterialButton
+            <ImageButton
                 android:id="@+id/btnAsk"
-                android:layout_width="wrap_content"
+                android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="14dp"
-                android:text="Send"
-                android:textColor="@android:color/white"
-                android:textSize="13sp"
-                app:backgroundTint="@color/accent_blue"
-                app:cornerRadius="20dp" />
+                android:background="@drawable/bg_pill"
+                android:backgroundTint="@color/accent_blue"
+                android:contentDescription="Send message"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_send_24"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
