@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private var currentAudioFile: File? = null
     private var isRecording = false
     private var mediaPlayer: MediaPlayer? = null
+    private var playingTtsPath: String? = null
     private var lastAutoPlayedId: Long = -1L
     private val sessionStartMs: Long = System.currentTimeMillis()
     private val currentConversationId = MutableStateFlow("")
@@ -145,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val startNewChat = {
+            stopTts()
             val newId = UUID.randomUUID().toString()
             currentConversationId.value = newId
             prefs.edit().putString("active_conversation_id", newId).apply()
@@ -153,6 +155,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnMenu.setOnClickListener {
+            stopTts()
             binding.drawerLayout.openDrawer(GravityCompat.START)
         }
         binding.btnNewChat.setOnClickListener { startNewChat() }
@@ -264,6 +267,7 @@ class MainActivity : AppCompatActivity() {
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply { bottomMargin = gap }
                 setOnClickListener {
+                    stopTts()
                     currentConversationId.value = conv.conversationId
                     prefs.edit().putString("active_conversation_id", conv.conversationId).apply()
                     binding.drawerLayout.closeDrawer(GravityCompat.START)
@@ -355,17 +359,53 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playTtsFile(path: String) {
-        mediaPlayer?.release()
-        mediaPlayer = MediaPlayer().apply {
-            setDataSource(path)
-            prepare()
-            start()
+        if (playingTtsPath == path && mediaPlayer?.isPlaying == true) {
+            stopTts()
+            return
         }
+        stopTts()
+        try {
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(path)
+                setOnCompletionListener { stopTts() }
+                prepare()
+                start()
+            }
+            playingTtsPath = path
+            chatAdapter.playingPath = path
+        } catch (_: Exception) {
+            stopTts()
+        }
+    }
+
+    private fun stopTts() {
+        try {
+            if (mediaPlayer?.isPlaying == true) {
+                mediaPlayer?.stop()
+            }
+        } catch (_: Exception) {
+        }
+        mediaPlayer?.release()
+        mediaPlayer = null
+        playingTtsPath = null
+        if (::chatAdapter.isInitialized) {
+            chatAdapter.playingPath = null
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopTts()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopTts()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         recorder?.release()
-        mediaPlayer?.release()
+        stopTts()
     }
 }

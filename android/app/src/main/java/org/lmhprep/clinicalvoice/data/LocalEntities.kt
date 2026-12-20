@@ -9,6 +9,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "clinical_queries")
@@ -87,13 +89,21 @@ abstract class CdssDatabase : RoomDatabase() {
         @Volatile
         private var instance: CdssDatabase? = null
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE clinical_queries ADD COLUMN conversationId TEXT NOT NULL DEFAULT 'default'"
+                )
+            }
+        }
+
         fun get(context: Context): CdssDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     CdssDatabase::class.java,
                     "clinical_voice_cdss.db",
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
