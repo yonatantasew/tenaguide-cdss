@@ -41,18 +41,20 @@ def main() -> None:
     from trl import SFTConfig, SFTTrainer
 
     use_cuda = torch.cuda.is_available()
-    use_bf16 = use_cuda and torch.cuda.is_bf16_supported()
+    use_bf16 = use_cuda and torch.cuda.get_device_capability(0)[0] >= 8
+    # Gemma 3 overflows in fp16 on T4 (sm_75); use fp32 for small models when native bf16 is unavailable.
+    use_fp32_fallback = use_cuda and not use_bf16 and "270m" in args.base_model.lower()
 
     print(f"Base model : {args.base_model}")
     print(f"Dataset    : {args.data}")
-    print(f"Device     : {'cuda' if use_cuda else ('mps' if torch.backends.mps.is_available() else 'cpu')}")
+    print(f"Device     : {'cuda' if use_cuda else ('mps' if torch.backends.mps.is_available() else 'cpu')} (dtype={'bf16' if use_bf16 else ('fp32' if use_fp32_fallback else 'fp16')})")
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
     quant_config = None
-    if use_cuda:
+    if use_cuda and not use_fp32_fallback:
         quant_config = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
@@ -60,11 +62,12 @@ def main() -> None:
             bnb_4bit_use_double_quant=True,
         )
 
+    model_dtype = torch.bfloat16 if use_bf16 else (torch.float32 if use_fp32_fallback else torch.float16)
     model = AutoModelForCausalLM.from_pretrained(
         args.base_model,
         quantization_config=quant_config,
         device_map="auto" if use_cuda else None,
-        torch_dtype=torch.bfloat16 if use_bf16 else torch.float16,
+        dtype=model_dtype,
     )
 
     dataset = load_dataset("json", data_files=str(args.data), split="train")
@@ -96,11 +99,11 @@ def main() -> None:
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.1,
+        warmup_steps=2,
         logging_steps=5,
         save_strategy="epoch",
         bf16=use_bf16,
-        fp16=use_cuda and not use_bf16,
+        fp16=use_cuda and not use_bf16 and not use_fp32_fallback,
         max_length=args.max_seq_len,
         dataset_text_field="text",
         report_to="none",
@@ -124,7 +127,7 @@ def main() -> None:
         from peft import PeftModel
 
         print("Merging LoRA adapter into base weights...")
-        base = AutoModelForCausalLM.from_pretrained(args.base_model, torch_dtype=torch.float16)
+        base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.float16)
         merged = PeftModel.from_pretrained(base, str(adapter_dir)).merge_and_unload()
         merged_dir = args.out_dir / "merged-fp16"
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
