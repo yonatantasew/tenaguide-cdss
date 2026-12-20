@@ -17,7 +17,7 @@ class Citation(BaseModel):
 
 class AskRequest(BaseModel):
     query: str = Field(min_length=3, max_length=2000)
-    language: str = Field(default="en", pattern="^(en|am)$")
+    language: str = Field(default="en", pattern="^(en|am|om|ti|so)$")
     top_k: int = Field(default=3, ge=1, le=5)
     include_tts: bool = False
 
