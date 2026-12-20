@@ -403,7 +403,8 @@ class MainActivity : AppCompatActivity() {
             playTtsFile(mp3Path)
             return
         }
-        val text = item.answer?.replace("**", "")?.takeIf { it.isNotBlank() } ?: return
+        val text = item.answer?.takeIf { it.isNotBlank() }?.let { cleanForTts(it, item.language) }
+            ?.takeIf { it.isNotBlank() } ?: return
         val key = "tts_${item.id}"
         if (playingTtsKey == key) {
             stopTts()
@@ -425,6 +426,20 @@ class MainActivity : AppCompatActivity() {
         playingTtsKey = key
         chatAdapter.playingKey = key
         ttsEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, key)
+    }
+
+    private fun cleanForTts(raw: String, language: String): String {
+        val cleaned = raw
+            .replace("**", "")
+            .replace(Regex("\\[[A-Z]+-\\d+]\\s*"), "")
+            .replace(Regex("(?m)^\\s*-\\s+"), "")
+            .replace("->", ". ")
+            .replace("°C", when (language) { "en" -> " degrees Celsius"; "am" -> " ዲግሪ ሴልሺየስ"; else -> " degrees" })
+            .replace(">=", when (language) { "en" -> "at least "; "am" -> "ቢያንስ "; else -> "greater than or equal to " })
+            .replace("<=", when (language) { "en" -> "at most "; "am" -> "ቢበዛ "; else -> "less than or equal to " })
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return cleaned
     }
 
     private fun playTtsFile(path: String) {
