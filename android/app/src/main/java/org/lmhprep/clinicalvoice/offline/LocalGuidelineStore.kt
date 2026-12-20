@@ -53,7 +53,8 @@ class LocalGuidelineStore(val chunks: List<GuidelineChunk>) {
             parts.add("No matching local guideline section found. Consult a supervisor or refer if unsure.")
         } else {
             val top = hits.first().chunk
-            parts.add("[${top.sectionId}] ${top.content}")
+            val cleanBody = top.content.removePrefix("${top.sectionId}:").trimStart()
+            parts.add("[${top.sectionId}] $cleanBody")
         }
         return safety to parts.joinToString("\n\n")
     }

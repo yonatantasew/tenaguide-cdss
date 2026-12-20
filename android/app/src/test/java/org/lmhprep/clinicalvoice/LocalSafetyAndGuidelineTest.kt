@@ -45,6 +45,7 @@ class LocalSafetyAndGuidelineTest {
         val (safety, answer) = store.buildOfflineAnswer("Pregnant woman has severe headache and blurred vision")
         assertEquals("urgent_referral", safety.urgency)
         assertTrue(answer.contains("[ANC-2]"))
+        assertTrue(!answer.contains("[ANC-2] ANC-2:"))
         assertTrue(answer.contains("URGENT REFERRAL ALERT"))
     }
 }
