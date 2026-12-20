@@ -8,16 +8,33 @@ from app.rag import GuidelineChunk
 from app.safety import SafetyCheckResult
 
 
+_LANG_LABELS: dict[str, str] = {
+    "am": "Amharic (Ge'ez script)",
+    "om": "Afaan Oromoo (Latin Qubee script)",
+    "ti": "Tigrigna (Ge'ez script)",
+    "so": "Somali",
+}
+
+_URGENT_PREFIX_BY_LANG: dict[str, str] = {
+    "am": "አስቸኳይ ማስጠንቀቂያ፡ የአደጋ ምልክት ተገኝቷል። ታካሚውን ወዲያውኑ ወደ ጤና ጣቢያ ወይም ሆስፒታል ይላኩ።",
+    "om": "AKEEKACHISA HATATTAMAA: Mallattoon balaa argameera. Dhukkubsataa battalumatti gara buufata fayyaa ykn hospitaalaa dhihoo ergaa.",
+    "ti": "ህጹጽ መጠንቀቕታ፡ ምልክት ሓደጋ ተረኺቡ ኣሎ። ነቲ ሕሙም ብቕልጡፍ ናብ ቀረባ ማእከል ጥዕና ወይ ሆስፒታል ስደድዎ።",
+    "so": "DIGNIIN DEGDEG AH: Calaamad khatar ah ayaa la helay. Bukaan-socodka isla markiiba u gudbi xarunta caafimaadka ama isbitaalka kuugu dhow.",
+}
+
+
 def _build_prompt(query: str, chunks: list[tuple[GuidelineChunk, float]], language: str) -> str:
     context = "\n\n".join(
         f"[{ch.section_id} | {ch.title}]\n{ch.content[:700]}"
         for ch, _ in chunks[:2]
     )
-    lang_note = (
-        "Respond ONLY in clear, concise Amharic (Ge'ez script) in 2-4 sentences, keeping section IDs like [ANC-2] in brackets."
-        if language == "am"
-        else "Respond in clear, concise English in 2-4 sentences."
-    )
+    if language in _LANG_LABELS:
+        lang_note = (
+            f"Respond ONLY in clear, concise {_LANG_LABELS[language]} in 2-4 sentences, "
+            "keeping section IDs like [ANC-2] in brackets."
+        )
+    else:
+        lang_note = "Respond in clear, concise English in 2-4 sentences."
     return (
         "You are a clinical decision-support assistant for Community Health Workers / Health Extension Workers.\n"
         "RULES:\n"
@@ -117,7 +134,7 @@ async def generate_answer(
 
     if settings.use_ollama and chunks:
         prompt = _build_prompt(query, chunks, language)
-        model_name = "gemma4:e4b" if language == "am" else "gemma2:2b"
+        model_name = "gemma4:e4b" if language != "en" else "gemma2:2b"
         try:
             async with httpx.AsyncClient(timeout=90.0) as client:
                 r = await client.post(
@@ -134,11 +151,7 @@ async def generate_answer(
                     text = (r.json().get("response") or "").strip()
                     if text:
                         if safety.mandatory_prefix:
-                            prefix = (
-                                "አስቸኳይ ማስጠንቀቂያ፡ የአደጋ ምልክት ተገኝቷል። ታካሚውን ወዲያውኑ ወደ ጤና ጣቢያ ወይም ሆስፒታል ይላኩ።"
-                                if language == "am"
-                                else safety.mandatory_prefix
-                            )
+                            prefix = _URGENT_PREFIX_BY_LANG.get(language, safety.mandatory_prefix)
                             text = f"{prefix}\n\n{text}"
                         return text, model_name
         except Exception:
