@@ -45,15 +45,28 @@ def _call_ollama(base_url: str, model: str, messages: list[dict[str, str]]) -> s
         return data["message"]["content"]
 
 
-def _call_openai(base_url: str, model: str, messages: list[dict[str, str]]) -> str:
-    payload = json.dumps(
-        {
-            "model": model,
-            "messages": messages,
-            "temperature": 0.0,
-            "max_tokens": 180,
+def _call_openai(base_url: str, model: str, messages: list[dict[str, str]], use_schema: bool = False) -> str:
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.0,
+        "max_tokens": 384,
+    }
+    if use_schema:
+        body["response_format"] = {
+            "type": "json_object",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "urgency": {"type": "string", "enum": ["routine", "urgent_referral", "out_of_scope"]},
+                    "citations": {"type": "array", "items": {"type": "string"}},
+                    "red_flags": {"type": "array", "items": {"type": "string"}},
+                    "action_summary": {"type": "string"},
+                },
+                "required": ["urgency", "citations", "red_flags", "action_summary"],
+            },
         }
-    ).encode("utf-8")
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/v1/chat/completions",
         data=payload,
@@ -92,6 +105,7 @@ def main() -> None:
     p.add_argument("--mode", choices=["mock", "ollama", "openai"], default="mock")
     p.add_argument("--model", default="gemma3:270m")
     p.add_argument("--base-url", default="http://localhost:11434")
+    p.add_argument("--json-schema", action="store_true", help="Enable GBNF JSON schema decoding on OpenAI-compatible servers.")
     args = p.parse_args()
 
     rows = [json.loads(line) for line in args.eval_file.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -116,7 +130,7 @@ def main() -> None:
         elif args.mode == "ollama":
             raw = _call_ollama(args.base_url, args.model, prompt_msgs)
         else:
-            raw = _call_openai(args.base_url, args.model, prompt_msgs)
+            raw = _call_openai(args.base_url, args.model, prompt_msgs, use_schema=args.json_schema)
         latencies_ms.append((time.perf_counter() - t0) * 1000.0)
 
         parsed = _extract_json(raw)
