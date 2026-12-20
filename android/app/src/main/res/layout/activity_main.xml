@@ -125,9 +125,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="Health Extension\nClinical Support"
+                android:text="Hello, Health Worker"
                 android:textColor="@color/text_on_navy"
-                android:textSize="26sp"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -135,38 +135,53 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Grounded in MoH guidelines · Works offline"
+                android:text="How can I help with MoH guidelines today?"
                 android:textColor="@color/text_on_navy_muted"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/chipGroupSuggestions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="28dp"
                 app:chipSpacingHorizontal="8dp"
-                app:chipSpacingVertical="4dp">
+                app:chipSpacingVertical="8dp">
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipAnc"
                     style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Pregnant woman headache &amp; blurred vision" />
+                    android:text="Pregnant woman headache &amp; blurred vision"
+                    android:textColor="@color/text_primary"
+                    app:chipBackgroundColor="@color/bg_surface"
+                    app:chipCornerRadius="16dp"
+                    app:chipStrokeColor="@color/border_subtle"
+                    app:chipStrokeWidth="1dp" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipImci"
                     style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Child 6 months with fast breathing" />
+                    android:text="Child 6 months with fast breathing"
+                    android:textColor="@color/text_primary"
+                    app:chipBackgroundColor="@color/bg_surface"
+                    app:chipCornerRadius="16dp"
+                    app:chipStrokeColor="@color/border_subtle"
+                    app:chipStrokeWidth="1dp" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipStroke"
                     style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Patient has face droop &amp; slurred speech" />
+                    android:text="Patient has face droop &amp; slurred speech"
+                    android:textColor="@color/text_primary"
+                    app:chipBackgroundColor="@color/bg_surface"
+                    app:chipCornerRadius="16dp"
+                    app:chipStrokeColor="@color/border_subtle"
+                    app:chipStrokeWidth="1dp" />
             </com.google.android.material.chip.ChipGroup>
         </LinearLayout>
     </FrameLayout>
@@ -216,7 +231,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnVoice"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginEnd="6dp"
@@ -225,7 +240,10 @@
             android:minWidth="0dp"
             android:paddingHorizontal="12dp"
             android:text="Mic"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
             android:textSize="13sp"
+            app:backgroundTint="@color/bg_user_bubble"
             app:cornerRadius="20dp" />
 
         <com.google.android.material.button.MaterialButton
