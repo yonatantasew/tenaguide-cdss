@@ -13,9 +13,21 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("TENAGUIDE_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("TENAGUIDE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TENAGUIDE_KEY_ALIAS")
+                keyPassword = System.getenv("TENAGUIDE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -24,6 +36,11 @@ android {
         }
         release {
             buildConfigField("String", "CDSS_BASE_URL", "\"http://13.53.163.232\"")
+            signingConfig = if (!System.getenv("TENAGUIDE_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

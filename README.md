@@ -4,9 +4,11 @@ A reference clinical decision-support and digital-health interoperability system
 
 ## App Preview (Offline on 2 GB RAM Android 16)
 
-| Welcome & Voice Composer | Amharic (`አማ`) Urgent Alert | Afaan Oromoo (`OM`) Alert | Conversation Drawer |
-|---|---|---|---|
-| ![Welcome](docs/assets/tenaguide_composer_mic.png) | ![Amharic](docs/assets/tenaguide_full_amharic_offline.png) | ![Oromo](docs/assets/tenaguide_oromo_offline.png) | ![Drawer](docs/assets/tenaguide_drawer_populated.png) |
+> Languages are switched via a compact **5-language picker (`EN ▾` / `አማ ▾` / `OM ▾` / `TI ▾` / `SO ▾`)** in the top bar (no single-language toggle).
+
+| Live Demo (Samsung) | Welcome & Voice Composer | Amharic (`አማ`) Urgent Alert | Afaan Oromoo (`OM`) Alert | Conversation Drawer |
+|---|---|---|---|---|
+| ![Demo](docs/assets/tenaguide_demo.gif) | ![Welcome](docs/assets/tenaguide_composer_mic.png) | ![Amharic](docs/assets/tenaguide_full_amharic_offline.png) | ![Oromo](docs/assets/tenaguide_oromo_offline.png) | ![Drawer](docs/assets/tenaguide_drawer_populated.png) |
 
 ## Architecture
 
