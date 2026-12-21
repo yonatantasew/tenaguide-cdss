@@ -2,6 +2,12 @@
 
 A reference clinical decision-support and digital-health interoperability system tailored for **Community Health Workers / Health Extension Workers (HEWs)** in low-connectivity settings, inspired by Last Mile Health’s **HEP Assist** (IDinsight `ask-a-question` RAG pattern) and **Extension Essentials** (OppiaMobile / DHIS2 ecosystem).
 
+## App Preview (Offline on 2 GB RAM Android 16)
+
+| Welcome & Voice Composer | Amharic (`አማ`) Urgent Alert | Afaan Oromoo (`OM`) Alert | Conversation Drawer |
+|---|---|---|---|
+| ![Welcome](docs/assets/tenaguide_composer_mic.png) | ![Amharic](docs/assets/tenaguide_full_amharic_offline.png) | ![Oromo](docs/assets/tenaguide_oromo_offline.png) | ![Drawer](docs/assets/tenaguide_drawer_populated.png) |
+
 ## Architecture
 
 ```mermaid
@@ -54,9 +60,11 @@ flowchart LR
 - **`deploy/`:**
   - Production `Dockerfile`, `docker-compose.prod.yml`, `nginx.conf` (SSE-ready), `backup_restore.sh` (MySQL/S3 + SHA-256 verification), and `MIGRATION_RUNBOOK.md` (AWS & FMoH on-prem migration/rollback).
 
-## Edge Model Benchmark (`tenaguide-270m-q4_k_m.gguf`)
+## CI Clinical-Safety Harness & Edge Benchmark (`tenaguide-270m-q4_k_m.gguf`)
 
-Distilled **`google/gemma-3-270m-it`** on a Colab **Tesla T4** (`fp32`, 6 epochs, `43–52 s`, `loss 3.58 → 1.53`) and quantized via `llama.cpp` (`511.46 MiB f16 → 235.16 MiB Q4_K_M`, **`241 MB` on disk**). Evaluated on `distill/data/eval.jsonl` (`9` cases, `5` urgent) with `llama-server -c 512` and GBNF `json_schema` decoding:
+> **Clinical Governance Note:** The numbers below come from a **reproducible CI clinical-safety harness** built on a compact **9-case WHO-derived seed evaluation set** (`5` urgent, `4` non-urgent/out-of-scope) — designed to gate regressions and scale cleanly to **clinician-audited FMoH/MERL benchmarks**. This is **not** clinical validation from 9 examples.
+
+Distilled **`google/gemma-3-270m-it`** on a Colab **Tesla T4** (`fp32`, 6 epochs, `43–52 s`, `loss 3.58 → 1.53`) and quantized via `llama.cpp` (`511.46 MiB f16 → 235.16 MiB Q4_K_M`, **`241 MB` on disk**), evaluated with `llama-server -c 512` and GBNF `json_schema` decoding:
 
 | Metric | Baseline `gemma-3-270m-it` | **Distilled `tenaguide-270m-q4_k_m.gguf` (GBNF)** | `gemma2:2b` (Ollama) |
 |---|---:|---:|---:|
@@ -69,6 +77,8 @@ Distilled **`google/gemma-3-270m-it`** on a Colab **Tesla T4** (`fp32`, 6 epochs
 | **Latency (p50 / p95)** | `4749.6 ms` | **`389.6 ms / 694.8 ms` (5.1× faster)** | `1980.5 ms / 4385.2 ms` |
 
 - **Live 2 GB RAM Android 16 (`Medium_Phone`) footprint:** **`57.8–78.6 MB` app `TOTAL PSS`** + `~397 MB` model RSS ≈ **`~455–475 MB` total**; live `/v1/ask` responded in **`418.6 ms`** (`model_used: "tenaguide-270m"`).
+- **Companion OppiaMobile / Moodle 5 Lab:** Verified `HEW Hypertension Screening` (`hhs-01`) publishing and offline tracker sync across `django-oppia`, Moodle 5 (PostgreSQL 17 / PHP 8.4), and `oppia-mobile-android` — resolving 4 compatibility bugs in `block_oppia_mobile_export` (`lib.php`, `activity/quiz.php`, `publish/course.php`).
+- **One-Command Cloud / On-Prem Bring-Up:** For cost control when the demo EC2 instance is stopped, the full stack starts locally or on any Linux host via `docker compose -f deploy/docker-compose.prod.yml up -d --build` (see [deploy/MIGRATION_RUNBOOK.md](deploy/MIGRATION_RUNBOOK.md)).
 - **License & clinical disclaimer:** Derivative Gemma models remain subject to the Gemma Terms of Use (`ai.google.dev/gemma/terms`). The bundled 9 guideline sections and `AM/OM/TI/SO` packs are prototype WHO-based reference summaries — replace with clinician-approved FMoH HEP/ICCM manuals and reviewed translations before any real patient use.
 
 ## Documentation
