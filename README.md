@@ -71,6 +71,16 @@ Distilled **`google/gemma-3-270m-it`** on a Colab **Tesla T4** (`fp32`, 6 epochs
 - **Live 2 GB RAM Android 16 (`Medium_Phone`) footprint:** **`57.8–78.6 MB` app `TOTAL PSS`** + `~397 MB` model RSS ≈ **`~455–475 MB` total**; live `/v1/ask` responded in **`418.6 ms`** (`model_used: "tenaguide-270m"`).
 - **License & clinical disclaimer:** Derivative Gemma models remain subject to the Gemma Terms of Use (`ai.google.dev/gemma/terms`). The bundled 9 guideline sections and `AM/OM/TI/SO` packs are prototype WHO-based reference summaries — replace with clinician-approved FMoH HEP/ICCM manuals and reviewed translations before any real patient use.
 
+## Documentation
+
+| Document | Audience |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engineers — data flow, safety floor, 2 GB RAM budget, Room migrations |
+| [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | Backend / Integrators — env vars, REST, SSE, and voice endpoints |
+| [docs/HEW_FIELD_GUIDE.md](docs/HEW_FIELD_GUIDE.md) | TOT / HEWs — languages, offline badges, voice, audio stop, troubleshooting |
+| [distill/README.md](distill/README.md) | ML Engineers — Gemma 3 270M distillation & GGUF quantization |
+| [deploy/MIGRATION_RUNBOOK.md](deploy/MIGRATION_RUNBOOK.md) | DevOps — AWS EC2/S3 & FMoH on-prem migration/rollback |
+
 ## Quick Start
 
 ```bash
